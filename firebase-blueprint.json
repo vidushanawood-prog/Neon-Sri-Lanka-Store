@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "StoreApp": {
+      "title": "StoreApp",
+      "description": "A published application, game, or media tool listed on Neon Sri Lanka Store.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the app.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "HTTPS URL or safe compressed data:image URL for the app icon.",
+          "maxLength": 250000
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "MediaFire link or direct HTTPS/HTTP URL for downloading or launching the app.",
+          "maxLength": 2048
+        },
+        "version": {
+          "type": "string",
+          "description": "Release version label (e.g. 2.4.0).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "description": "Storefront category classification.",
+          "enum": ["Web Apps", "Android APK", "PC Apps", "Games", "Media"]
+        },
+        "platform": {
+          "type": "string",
+          "description": "Target runtime platform.",
+          "enum": ["Web", "Android APK", "Windows EXE"]
+        },
+        "size": {
+          "type": "string",
+          "description": "Human-readable package size (e.g. 42 MB or Web App).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "description": {
+          "type": "string",
+          "description": "Full description displayed in cards and the detail modal.",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "installNote": {
+          "type": "string",
+          "description": "Optional quick install or launch guidance.",
+          "maxLength": 500
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the app is highlighted in the featured storefront banner."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who created the record.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the app was first published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the app was last modified."
+        }
+      },
+      "required": [
+        "name",
+        "downloadUrl",
+        "version",
+        "category",
+        "platform",
+        "size",
+        "description",
+        "featured",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized store administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/StoreApp" },
+      "description": "Public storefront catalog of apps; readable by everyone, writable only by verified administrators."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Private administrator allowlist; users may only read their own record and client writes are forbidden."
+    }
+  }
+}

@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+        request.auth.token.email == "vidushanawood@gmail.com" &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isVerifiedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeHttpUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 2048 &&
+        url.matches('^https?://[^\\s]+$');
+    }
+
+    function isSafeIconUrl(url) {
+      return url is string &&
+        url.size() <= 250000 &&
+        (
+          url.size() == 0 ||
+          url.matches('^https?://[^\\s]+$') ||
+          url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+          url.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['Web Apps', 'Android APK', 'PC Apps', 'Games', 'Media'];
+    }
+
+    function isValidPlatform(plat) {
+      return plat in ['Web', 'Android APK', 'Windows EXE'];
+    }
+
+    // 3. Validation Blueprint for StoreApp (synced with firebase-blueprint.json)
+    function isValidStoreApp(data) {
+      return data.keys().hasAll([
+          'name',
+          'downloadUrl',
+          'version',
+          'category',
+          'platform',
+          'size',
+          'description',
+          'featured',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'iconUrl',
+          'downloadUrl',
+          'version',
+          'category',
+          'platform',
+          'size',
+          'description',
+          'installNote',
+          'featured',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        (!('iconUrl' in data) || isSafeIconUrl(data.iconUrl)) &&
+        isSafeHttpUrl(data.downloadUrl) &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        isValidCategory(data.category) &&
+        isValidPlatform(data.platform) &&
+        data.size is string && data.size.size() >= 1 && data.size.size() <= 32 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        (!('installNote' in data) || (data.installNote is string && data.installNote.size() <= 500)) &&
+        data.featured is bool &&
+        isValidId(data.authorUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Public storefront catalog (/apps)
+    match /apps/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if true;
+
+      allow create: if isSignedIn() &&
+        isValidId(appId) &&
+        isValidStoreApp(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(appId) &&
+        isValidStoreApp(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'iconUrl',
+          'downloadUrl',
+          'version',
+          'category',
+          'platform',
+          'size',
+          'description',
+          'installNote',
+          'featured',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(appId) &&
+        isAdmin();
+    }
+
+    // 5. Private admin allowlist (/admins)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() &&
+        isValidId(adminUid) &&
+        request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Neon Sri Lanka Store",
+  "description": "A modern dark glassmorphic app store and web store for discovering and downloading web apps, Android APKs, PC apps, games, and media tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
